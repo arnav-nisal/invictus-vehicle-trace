@@ -284,3 +284,38 @@ export async function downloadPdfReport(
   document.body.removeChild(anchor);
   window.URL.revokeObjectURL(blobUrl);
 }
+
+export interface ClearCacheResponse {
+  cleared: boolean;
+  removed_items: number;
+  freed_bytes: number;
+  message: string;
+}
+
+/**
+ * 7. POST /api/cache/clear -> Clear all cached Stage 1-4 outputs & job state
+ */
+export async function clearAllCache(): Promise<ClearCacheResponse> {
+  const res = await fetch('/api/cache/clear', {
+    method: 'POST',
+  });
+
+  const contentType = res.headers.get('content-type') || '';
+
+  if (!res.ok) {
+    let detail = `Failed to clear cache (${res.status}: ${res.statusText})`;
+    if (contentType.includes('application/json')) {
+      try {
+        const errJson = await res.json();
+        if (errJson && errJson.detail) {
+          detail = typeof errJson.detail === 'string' ? errJson.detail : JSON.stringify(errJson.detail);
+        }
+      } catch {
+        // Non-JSON error payload
+      }
+    }
+    throw new Error(detail);
+  }
+
+  return (await res.json()) as ClearCacheResponse;
+}

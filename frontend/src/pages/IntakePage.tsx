@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Check, Film, RefreshCw } from 'lucide-react';
+import { Check, Film, RefreshCw, Trash2 } from 'lucide-react';
 import { ClipItem, LocalClipsResponse } from '../types';
+import { clearAllCache } from '../services/api';
 
 interface IntakePageProps {
   selectedClip: ClipItem | null;
@@ -150,6 +151,9 @@ export const IntakePage: React.FC<IntakePageProps> = ({
   const [directory, setDirectory] = useState<string>('data/Final');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [confirmClearCache, setConfirmClearCache] = useState<boolean>(false);
+  const [isClearingCache, setIsClearingCache] = useState<boolean>(false);
+  const [cacheNotice, setCacheNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const fetchClips = async () => {
     setIsLoading(true);
@@ -186,27 +190,102 @@ export const IntakePage: React.FC<IntakePageProps> = ({
     }
   };
 
+  const handleClearCache = async () => {
+    setIsClearingCache(true);
+    setCacheNotice(null);
+    try {
+      const res = await clearAllCache();
+      setConfirmClearCache(false);
+      const freedText = res.freed_bytes > 0 ? ` (${formatBytes(res.freed_bytes)} freed)` : '';
+      setCacheNotice({
+        type: 'success',
+        text: `All cache cleared${freedText}.`,
+      });
+    } catch (err) {
+      setCacheNotice({
+        type: 'error',
+        text: (err as Error).message || 'Failed to clear cache',
+      });
+    } finally {
+      setIsClearingCache(false);
+    }
+  };
+
   return (
     <div className="min-h-[calc(100vh-3.5rem)] bg-[#F7F7F5] pb-28 pt-8 px-6">
       <main className="max-w-5xl mx-auto flex flex-col gap-8">
         {/* Header Section */}
-        <div className="flex flex-col gap-1.5 border-b border-[#E6E6E2] pb-6">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] text-[#6B6B66] uppercase tracking-wider">
-              Library Source:
-            </span>
-            <span className="font-mono text-[11px] text-[#111111] bg-[#F1F1EE] px-2 py-0.5 rounded border border-[#E6E6E2]">
-              {directory}
-            </span>
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-[#E6E6E2] pb-6">
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[11px] text-[#6B6B66] uppercase tracking-wider">
+                Library Source:
+              </span>
+              <span className="font-mono text-[11px] text-[#111111] bg-[#F1F1EE] px-2 py-0.5 rounded border border-[#E6E6E2]">
+                {directory}
+              </span>
+            </div>
+
+            <h1 className="text-2xl font-semibold text-[#111111] tracking-tighter">
+              Welcome to Invictus
+            </h1>
+
+            <p className="text-sm text-[#6B6B66] max-w-2xl leading-relaxed">
+              Select CCTV footage from your local library to isolate a vehicle and begin verification.
+            </p>
           </div>
 
-          <h1 className="text-2xl font-semibold text-[#111111] tracking-tighter">
-            Welcome to Invictus
-          </h1>
+          <div className="flex flex-col items-start sm:items-end gap-2 shrink-0">
+            {!confirmClearCache ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setCacheNotice(null);
+                  setConfirmClearCache(true);
+                }}
+                disabled={isClearingCache}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-[#111111] border border-[#E6E6E2] hover:border-[#111111]/30 hover:bg-[#F1F1EE] transition-colors cursor-pointer"
+                title="Clear all cached tracking, OCR, VLM, and report outputs"
+              >
+                <Trash2 className="w-3.5 h-3.5 text-[#6B6B66]" />
+                <span>Clear All Cache</span>
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 bg-white border border-red-200 rounded-xl p-1 shadow-sm">
+                <button
+                  type="button"
+                  onClick={handleClearCache}
+                  disabled={isClearingCache}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-red-600 text-white hover:bg-red-700 disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  {isClearingCache ? (
+                    <RefreshCw className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3 h-3" />
+                  )}
+                  <span>{isClearingCache ? 'Clearing...' : 'Confirm Clear'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearCache(false)}
+                  disabled={isClearingCache}
+                  className="px-2.5 py-1 rounded-lg text-xs font-medium text-[#6B6B66] hover:text-[#111111] hover:bg-[#F1F1EE] transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
 
-          <p className="text-sm text-[#6B6B66] max-w-2xl leading-relaxed">
-            Select CCTV footage from your local library to isolate a vehicle and begin verification.
-          </p>
+            {cacheNotice && (
+              <span
+                className={`font-mono text-[11px] ${
+                  cacheNotice.type === 'success' ? 'text-[#047857]' : 'text-red-600'
+                }`}
+              >
+                {cacheNotice.text}
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Loading Skeletons */}

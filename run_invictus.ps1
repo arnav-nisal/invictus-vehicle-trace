@@ -1,5 +1,5 @@
-# ==============================================================================
-# Invictus Vehicle Trace — Dual-Terminal Live Launcher
+﻿# ==============================================================================
+# Invictus Vehicle Trace - Dual-Terminal Live Launcher
 # Launches:
 #   Terminal 1: FastAPI Backend + Live Forensic Pipeline Monitor (Port 8000)
 #   Terminal 2: Vite React Frontend Development Server (Port 5173)
@@ -9,7 +9,7 @@ $Root = $PSScriptRoot
 Set-Location $Root
 
 Write-Host "=================================================================" -ForegroundColor Cyan
-Write-Host "   INVICTUS VEHICLE TRACEABILITY SYSTEM — FULL-STACK LAUNCHER    " -ForegroundColor Green
+Write-Host "   INVICTUS VEHICLE TRACEABILITY SYSTEM - FULL-STACK LAUNCHER    " -ForegroundColor Green
 Write-Host "=================================================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "-> Launching Terminal 1: FastAPI Backend & Live Pipeline Monitor..." -ForegroundColor Yellow

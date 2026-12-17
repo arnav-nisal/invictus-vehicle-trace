@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -1237,5 +1238,60 @@ async def get_forensic_pdf_report(job_id: str, track_key: str):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to generate forensic PDF: {str(e)}",
         )
+
+
+@app.post(
+    "/api/cache/clear",
+    summary="Clear All Cached Pipeline Outputs",
+    tags=["Cache"],
+)
+async def clear_all_cache():
+    """Remove all cached Stage 1/2/3/4 outputs on disk and reset in-memory job state."""
+    active_jobs = [
+        job_id
+        for job_id, state in JOBS.items()
+        if state.get("status") in ("queued", "running")
+    ]
+    if active_jobs:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot clear cache while job(s) are running: {', '.join(active_jobs)}",
+        )
+
+    removed_items = 0
+    freed_bytes = 0
+
+    if OUTPUTS_DIR.exists():
+        for entry in list(OUTPUTS_DIR.iterdir()):
+            try:
+                if entry.is_dir():
+                    for f in entry.rglob("*"):
+                        if f.is_file():
+                            freed_bytes += f.stat().st_size
+                    shutil.rmtree(entry)
+                    removed_items += 1
+                elif entry.is_file():
+                    freed_bytes += entry.stat().st_size
+                    entry.unlink()
+                    removed_items += 1
+            except Exception as e:
+                logger.error(f"Failed removing cached entry '{entry}': {e}")
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=f"Failed to clear cache entry '{entry.name}': {str(e)}",
+                )
+
+    JOBS.clear()
+    ensure_output_directories()
+    logger.info(
+        f"[CACHE] Cleared all outputs ({removed_items} top-level items, {freed_bytes} bytes freed)."
+    )
+    return {
+        "cleared": True,
+        "removed_items": removed_items,
+        "freed_bytes": freed_bytes,
+        "message": "All cached tracking and verification outputs cleared.",
+    }
+
 
 
